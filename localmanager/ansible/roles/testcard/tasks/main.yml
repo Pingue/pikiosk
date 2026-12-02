@@ -1,0 +1,9 @@
+---
+- name: Copy test card image
+  ansible.builtin.copy:
+    src: /opt/pikiosk/localmanager/files/testcard.png
+    dest: /opt/pikiosk/testcard.png
+    owner: pi
+    group: pi
+    mode: 0644
+  become: yes

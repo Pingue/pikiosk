@@ -71,6 +71,13 @@ if ! awk -v f="$MYFREQUENCY" 'BEGIN { exit !(f ~ /^[0-9]*\.?[0-9]+$/ && f+0 >= 1
         MYFREQUENCY=59.940
 fi
 
+# Test card mode overrides whatever URL was configured/cached above, without
+# touching that configuration, so it can be switched off again afterwards.
+if [ -f /opt/pikiosk/testcard_enabled ] && [[ $(cat /opt/pikiosk/testcard_enabled) == "1" ]]; then
+        echo "Test card mode enabled, showing test card instead of configured URL"
+        MYURL="file:///opt/pikiosk/testcard.png"
+fi
+
 if [ -n "$MYNAME" ]; then
         sudo hostnamectl set-hostname "pikiosk-$MYNAME"
 fi

@@ -8,8 +8,16 @@ import subprocess
 app = Flask(__name__)
 app.secret_key = '2pn9hCRnCyrqKu9eNRqs'
 
+TESTCARD_FLAG_FILE = './testcard_enabled'
+
 def get_current_git_tag():
     return os.popen('git describe --tags').read().strip()
+
+def get_testcard_enabled():
+    try:
+        return open(TESTCARD_FLAG_FILE, 'r').read().strip() == '1'
+    except FileNotFoundError:
+        return False
 
 @app.route('/')
 def home():
@@ -36,7 +44,7 @@ def home():
         zoom = 0
         frequency = "59.94"
 
-    return render_template('index.html', manager=manager, mac=macaddr, name=name, url=url, rotation=rotation, zoom=zoom, frequency=frequency, tag=tag)
+    return render_template('index.html', manager=manager, mac=macaddr, name=name, url=url, rotation=rotation, zoom=zoom, frequency=frequency, tag=tag, testcard=get_testcard_enabled())
     
 
 @app.route('/save')
@@ -81,6 +89,18 @@ def refresh():
     command = '/usr/bin/xdotool getactivewindow key F5'
     subprocess.call(command.split(" "), env={"DISPLAY": ":0"})
     flash('Page refreshed', 'info')
+    return redirect("/")
+
+@app.route('/testcard/<state>')
+def testcard(state):
+    if state not in ('on', 'off'):
+        return '{"error": "Invalid state, must be on or off"}', 400
+    f = open(TESTCARD_FLAG_FILE, 'w')
+    f.write('1' if state == 'on' else '0')
+    f.close()
+    command = 'systemctl restart --user pikiosk.service'
+    subprocess.call(command.split(" "))
+    flash(f'Test card turned {state}', 'info')
     return redirect("/")
 
 @app.route('/gitpull')

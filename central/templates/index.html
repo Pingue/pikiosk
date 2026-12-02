@@ -58,7 +58,7 @@
                         {data: 'frequency', defaultContent: '', render: DataTable.render.text()},
                         // Popover content is parsed as HTML, so values are escaped once for the HTML and again for the attribute.
                         {data: null, render: (data) => "<button type='button' class='btn btn-secondary version-popover' data-bs-toggle='popover' data-bs-trigger='hover' data-bs-html='true' data-bs-content='" + escapeHtml("OS: " + escapeHtml(data.os) + " <br/>Pikiosk: " + escapeHtml(data.version) + " <br/>Hardware: " + escapeHtml(data.hardware)) + "'>Versions</button>"},
-                        {data: null, render: (data) => "<div style='text-align: center;'><button type='button' class='btn btn-primary refresh'>Refresh</button> <button type='button' class='btn btn-warning reload'>Reload</button> <button type='button' class='btn btn-danger reboot'>Reboot</button> <button type='button' class='btn btn-info gitpull'>Update</button> <button type='button' class='btn btn-secondary configure-pi'>Configure</button> <button type='button' class='btn btn-dark shutdown'>Shutdown</button></div>"},
+                        {data: null, render: (data) => "<div style='text-align: center;'><button type='button' class='btn btn-primary refresh'>Refresh</button> <button type='button' class='btn btn-warning reload'>Reload</button> <button type='button' class='btn btn-danger reboot'>Reboot</button> <button type='button' class='btn btn-info gitpull'>Update</button> <button type='button' class='btn btn-secondary configure-pi'>Configure</button> <button type='button' class='btn btn-dark shutdown'>Shutdown</button> <button type='button' class='btn btn-dark testcard-on'>Test Card On</button> <button type='button' class='btn btn-outline-dark testcard-off'>Test Card Off</button></div>"},
                         {data: null, render: (data) => "<div style='text-align: center;'><button type='button' class='btn btn-success edit-entry'>Edit</button> <button type='button' class='btn btn-danger delete-entry'>Delete</button> <button type='button' class='btn btn-outline-danger forget-entry'>Forget</button></div>"},
                     ],
                     drawCallback: function() {
@@ -74,7 +74,9 @@
     <body>
         <h1>Pi Kiosk</h1>
         <button type="button" class="btn btn-success add">Add</button>
-        
+        <button type="button" id="testcardAllOn" class="btn btn-dark">Test Card All On</button>
+        <button type="button" id="testcardAllOff" class="btn btn-outline-dark">Test Card All Off</button>
+
         <!-- Add Modal -->
         <div class="modal fade" id="addModal" tabindex="-1" aria-labelledby="addModalLabel" aria-hidden="true">
             <div class="modal-dialog">
@@ -244,6 +246,7 @@
             <li>Update - Pulls the latest version of pikiosk onto the pi from git.</li>
             <li>Configure - Runs the ansible setup on the pi to apply recent pikiosk changes. Takes several minutes.</li>
             <li>Shutdown - Powers off the pi. It will need to be power-cycled to come back.</li>
+            <li>Test Card On/Off - Switches the pi between its configured URL and a local test card image, without changing the configured URL.</li>
         </ul>
         <h3>Test</h3>
         <table id="testtable" class="stripe hover">

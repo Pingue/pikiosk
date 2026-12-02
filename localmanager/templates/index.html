@@ -66,6 +66,11 @@
         <a href="/reload" role="button" class="btn btn-warning" type="submit">Reload (pikiosk)</a>
         <a href="/reboot" role="button" class="btn btn-danger" type="submit">Reboot (pi)</a>
         <a href="/shutdown" role="button" class="btn btn-danger" type="submit" onclick="return confirm('Shut down this Pi? It will need to be power-cycled to come back.')">Shutdown (pi)</a>
+        <br/><br/>
+        Test card: {% if testcard %}<strong class="text-danger">ON</strong>{% else %}<strong class="text-success">OFF</strong>{% endif %}
+        (shows a local test card image instead of the URL above, without changing it)<br/>
+        <a href="/testcard/on" role="button" class="btn btn-danger" type="submit">Enable Test Card</a>
+        <a href="/testcard/off" role="button" class="btn btn-secondary" type="submit">Disable Test Card</a>
         <br/>
         <a href="/gitpull" role="button" class="btn btn-primary" type="submit">Git Pull (update)</a>
         <a href="/configure" role="button" class="btn btn-warning" type="submit">Configure (apply recent pikiosk changes - this will take some time to complete)</a>

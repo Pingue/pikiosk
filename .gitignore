@@ -204,4 +204,6 @@ venv/
 manager
 cacheddetails
 logo.png
+/testcard.png
 localmanager.sock
+testcard_enabled
