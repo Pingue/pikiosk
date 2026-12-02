@@ -72,6 +72,26 @@ class TestLocalManager(unittest.TestCase):
         self.assertEqual(self.client.get("/shutdown").status_code, 302)
         localmanager.subprocess.call.assert_called_once_with(["poweroff"])
 
+    def test_testcard_rejects_invalid_state(self):
+        self.assertEqual(self.client.get("/testcard/bogus").status_code, 400)
+
+    def test_testcard_on_sets_flag_and_restarts_pikiosk(self):
+        response = self.client.get("/testcard/on")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Path("testcard_enabled").read_text(), "1")
+        localmanager.subprocess.call.assert_called_once_with(
+            ["systemctl", "restart", "--user", "pikiosk.service"])
+
+    def test_testcard_off_clears_flag(self):
+        self.client.get("/testcard/on")
+        self.client.get("/testcard/off")
+        self.assertEqual(Path("testcard_enabled").read_text(), "0")
+
+    def test_home_shows_testcard_status(self):
+        self.assertIn("OFF", self.client.get("/").get_data(as_text=True))
+        self.client.get("/testcard/on")
+        self.assertIn("ON", self.client.get("/").get_data(as_text=True))
+
 
 if __name__ == "__main__":
     unittest.main()

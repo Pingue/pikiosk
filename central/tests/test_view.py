@@ -106,6 +106,53 @@ class TestView(unittest.TestCase):
         self.assertEqual(self.client.get('/forget?mac=aa:bb:cc:dd:ee:ff').status_code, 200)
         self.assertEqual(self.client.get('/forget?mac=aa:bb:cc:dd:ee:ff').status_code, 404)
 
+    def test_testcard_requires_valid_state(self):
+        self._register_pi()
+        self.assertEqual(self.client.get('/testcard?mac=aa:bb:cc:dd:ee:ff').status_code, 400)
+        self.assertEqual(
+            self.client.get('/testcard?mac=aa:bb:cc:dd:ee:ff&state=bogus').status_code, 400)
+
+    def test_testcard_calls_pi(self):
+        self._register_pi()
+        with mock.patch('requests.get') as get:
+            response = self.client.get('/testcard?mac=aa:bb:cc:dd:ee:ff&state=on')
+            self.assertEqual(response.status_code, 200)
+            get.assert_called_with('http://10.0.0.2/testcard/on', timeout=(5, 10))
+
+    def test_testcard_does_not_change_configured_url(self):
+        self.client.get('/update?mac=aa:bb:cc:dd:ee:ff&name=a&url=http://e.com'
+                        '&rotation=0&zoom=1')
+        self.client.get('/pi?mac=aa:bb:cc:dd:ee:ff&ip=10.0.0.2')
+        with mock.patch('requests.get'):
+            self.client.get('/testcard?mac=aa:bb:cc:dd:ee:ff&state=on')
+        data = self.client.get('/pi?mac=aa:bb:cc:dd:ee:ff').get_json()
+        self.assertEqual(data['url'], 'http://e.com')
+
+    def test_testcardall_requires_valid_state(self):
+        self.assertEqual(self.client.get('/testcardall').status_code, 400)
+
+    def test_testcardall_calls_every_configured_pi(self):
+        self.client.get('/update?mac=aa:bb:cc:dd:ee:ff&name=a&url=http://e.com'
+                        '&rotation=0&zoom=1')
+        self.client.get('/update?mac=11:22:33:44:55:66&name=b&url=http://e.com'
+                        '&rotation=0&zoom=1')
+        self.client.get('/pi?mac=aa:bb:cc:dd:ee:ff&ip=10.0.0.2')
+        self.client.get('/pi?mac=11:22:33:44:55:66&ip=10.0.0.3')
+        with mock.patch('requests.get') as get:
+            response = self.client.get('/testcardall?state=off')
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(get.call_count, 2)
+            get.assert_any_call('http://10.0.0.2/testcard/off', timeout=(5, 10))
+            get.assert_any_call('http://10.0.0.3/testcard/off', timeout=(5, 10))
+
+    def test_testcardall_skips_unreachable_pi(self):
+        self.client.get('/update?mac=aa:bb:cc:dd:ee:ff&name=a&url=http://e.com'
+                        '&rotation=0&zoom=1')
+        self.client.get('/pi?mac=aa:bb:cc:dd:ee:ff&ip=10.0.0.2')
+        with mock.patch('requests.get', side_effect=requests.exceptions.ConnectionError):
+            response = self.client.get('/testcardall?state=on')
+            self.assertEqual(response.status_code, 200)
+
 
 class TestSchemaMigration(unittest.TestCase):
 

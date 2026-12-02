@@ -237,6 +237,78 @@ $(document).on('click', '.shutdown', function(){
     });
 });
 
+$(document).on('click', '.testcard-on', function(){
+    var table = $('#testtable').DataTable();
+    var data = table.row($(this).closest('tr')).data();
+
+    $.ajax({
+        url: "testcard",
+        type: "GET",
+        data: {
+            mac: data.mac,
+            state: "on",
+        },
+        success: function(result){
+            console.log("Test card on");
+        },
+        error: function(result){
+            alert("Error enabling test card: " + result.responseText);
+        }
+    });
+});
+
+$(document).on('click', '.testcard-off', function(){
+    var table = $('#testtable').DataTable();
+    var data = table.row($(this).closest('tr')).data();
+
+    $.ajax({
+        url: "testcard",
+        type: "GET",
+        data: {
+            mac: data.mac,
+            state: "off",
+        },
+        success: function(result){
+            console.log("Test card off");
+        },
+        error: function(result){
+            alert("Error disabling test card: " + result.responseText);
+        }
+    });
+});
+
+$(document).on('click', '#testcardAllOn', function(){
+    if (!confirm("Turn on the test card for ALL pis?")) {
+        return;
+    }
+    $.ajax({
+        url: "testcardall",
+        type: "GET",
+        data: {
+            state: "on",
+        },
+        error: function(result){
+            alert("Error turning on test card for all pis: " + result.responseText);
+        }
+    });
+});
+
+$(document).on('click', '#testcardAllOff', function(){
+    if (!confirm("Turn off the test card for ALL pis?")) {
+        return;
+    }
+    $.ajax({
+        url: "testcardall",
+        type: "GET",
+        data: {
+            state: "off",
+        },
+        error: function(result){
+            alert("Error turning off test card for all pis: " + result.responseText);
+        }
+    });
+});
+
 $(document).on('click', '.edit-entry', function(){
     var table = $('#testtable').DataTable();
     var row = table.row($(this).closest('tr'));

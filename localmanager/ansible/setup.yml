@@ -3,5 +3,6 @@
   roles:
     - system
     - splash
+    - testcard
     - pikiosk
     - localmanager

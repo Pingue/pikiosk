@@ -245,6 +245,37 @@ def configure():
             return '{"error": "No Pi with that name"}', 404
     return performActionOnPi(mac, 'configure')
 
+@app.route('/testcard')
+def testcard():
+    mac = request.args.get('mac')
+    state = request.args.get('state')
+    if state not in ('on', 'off'):
+        return '{"error": "No state provided, must be on or off"}', 400
+    if not mac:
+        name = request.args.get('name')
+        con = get_db_connection()
+        cur = con.cursor()
+        pi = cur.execute('SELECT * FROM pis WHERE name = ?', (name,)).fetchone()
+        if pi:
+            mac = pi['mac']
+        else:
+            return '{"error": "No Pi with that name"}', 404
+    return performActionOnPi(mac, f'testcard/{state}')
+
+@app.route('/testcardall')
+def testcardall():
+    state = request.args.get('state')
+    if state not in ('on', 'off'):
+        return '{"error": "No state provided, must be on or off"}', 400
+
+    con = get_db_connection()
+    cur = con.cursor()
+    cur.execute('SELECT mac FROM pis WHERE url IS NOT NULL')
+    data = cursortodict(cur)
+    for pi in data:
+        performActionOnPi(pi['mac'], f'testcard/{state}')
+    return {"success": f"Test card turned {state} on all pis"}
+
 @app.route('/getallpis')
 def getallpis():
     con = get_db_connection()
