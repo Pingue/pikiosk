@@ -8,7 +8,12 @@ Manage a fleet of Raspberry Pi kiosks (full-screen Chromium) from one place.
 | **Local manager** | [`localmanager/`](localmanager) | Runs on each Pi: launches the kiosk, checks in with Central, serves a small local config UI. Installed with Ansible. |
 
 > `localmanager` used to live in its own repo, `pikiosk-localmanager`. Its full
-> history was merged here under `localmanager/`.
+> history was merged here under `localmanager/`. A Pi still checked out from
+> the old repo can be moved over with:
+>
+> ```bash
+> curl -fsSL https://raw.githubusercontent.com/Pingue/pikiosk/main/localmanager/migrate.sh | bash
+> ```
 
 ## Install a Pi
 
