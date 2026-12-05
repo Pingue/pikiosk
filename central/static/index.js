@@ -14,6 +14,39 @@ function safeHref(url) {
     return /^https?:\/\//i.test(url || "") ? escapeHtml(url) : "#";
 }
 
+// Shown in the per-row help popover. Static text, escaped once where it's embedded in the attribute.
+var ACTIONS_HELP_CONTENT = "<p>The action buttons require pikiosk to be on the same network as the pi.</p>" +
+    "<ul class='mb-0 ps-3'>" +
+    "<li><strong>Refresh</strong> - F5 on the current page. Does not fetch new information from pikiosk</li>" +
+    "<li><strong>Reload</strong> - Restart the pikiosk service running on the pi. Restarts the browser and fetches new information from pikiosk</li>" +
+    "<li><strong>Reboot</strong> - Reboot the pi. Fetches new information from pikiosk on startup</li>" +
+    "<li><strong>Update</strong> - Pulls the latest version of pikiosk onto the pi from git.</li>" +
+    "<li><strong>Configure</strong> - Runs the ansible setup on the pi to apply recent pikiosk changes. Takes several minutes.</li>" +
+    "<li><strong>Shutdown</strong> - Powers off the pi. It will need to be power-cycled to come back.</li>" +
+    "<li><strong>Test Card On/Off</strong> - Switches the pi between its configured URL and a local test card image, without changing the configured URL.</li>" +
+    "</ul>";
+
+// Full-width child row content: versions plus the 8 action buttons and 3 admin buttons.
+function buildActionsPanel(data) {
+    var versionsHtml = "<div class='mb-2 small'><strong>Versions</strong> &mdash; OS: " + escapeHtml(data.os) + " | Pikiosk: " + escapeHtml(data.version) + " | Hardware: " + escapeHtml(data.hardware) + "</div>";
+    var actionButtons = "<div class='mb-2 d-flex flex-wrap gap-1'>" +
+        "<button type='button' class='btn btn-primary btn-sm refresh'>Refresh</button>" +
+        "<button type='button' class='btn btn-warning btn-sm reload'>Reload</button>" +
+        "<button type='button' class='btn btn-danger btn-sm reboot'>Reboot</button>" +
+        "<button type='button' class='btn btn-info btn-sm gitpull'>Update</button>" +
+        "<button type='button' class='btn btn-secondary btn-sm configure-pi'>Configure</button>" +
+        "<button type='button' class='btn btn-dark btn-sm shutdown'>Shutdown</button>" +
+        "<button type='button' class='btn btn-dark btn-sm testcard-on'>Test Card On</button>" +
+        "<button type='button' class='btn btn-outline-dark btn-sm testcard-off'>Test Card Off</button>" +
+        "</div>";
+    var adminButtons = "<div class='d-flex flex-wrap gap-1'>" +
+        "<button type='button' class='btn btn-success btn-sm edit-entry'>Edit</button>" +
+        "<button type='button' class='btn btn-danger btn-sm delete-entry'>Delete</button>" +
+        "<button type='button' class='btn btn-outline-danger btn-sm forget-entry'>Forget</button>" +
+        "</div>";
+    return "<div class='card card-body'>" + versionsHtml + actionButtons + adminButtons + "</div>";
+}
+
 var FREQUENCIES = ["23.976", "24", "25", "29.97", "30", "50", "59.94", "60"];
 var DEFAULT_FREQUENCY = "59.94";
 
@@ -408,6 +441,43 @@ $(document).on('click', '.delete-entry', function(){
         }
     });
 });
+$(document).on('click', '.row-toggle', function(){
+    var btn = $(this);
+    var table = $('#testtable').DataTable();
+    var tr = btn.closest('tr');
+    var row = table.row(tr);
+
+    if (row.child.isShown()) {
+        row.child.hide();
+        tr.removeClass('shown');
+        btn.attr('aria-expanded', 'false');
+    } else {
+        row.child(buildActionsPanel(row.data())).show();
+        tr.addClass('shown');
+        btn.attr('aria-expanded', 'true');
+    }
+});
+
+$(document).on('click', '#expandAllActions', function(){
+    var table = $('#testtable').DataTable();
+    table.rows().every(function(){
+        if (!this.child.isShown()) {
+            this.child(buildActionsPanel(this.data())).show();
+            $(this.node()).addClass('shown').find('.row-toggle').attr('aria-expanded', 'true');
+        }
+    });
+});
+
+$(document).on('click', '#collapseAllActions', function(){
+    var table = $('#testtable').DataTable();
+    table.rows().every(function(){
+        if (this.child.isShown()) {
+            this.child.hide();
+            $(this.node()).removeClass('shown').find('.row-toggle').attr('aria-expanded', 'false');
+        }
+    });
+});
+
 $(document).on('click', '.forget-entry', function(){
     var table = $('#testtable').DataTable();
     var row = table.row($(this).closest('tr'));
