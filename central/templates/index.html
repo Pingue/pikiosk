@@ -39,13 +39,17 @@
                 //$('.macs').DataTable({pageLength: 100});
                 var testtable = $('#testtable').DataTable({
                     pageLength: 100,
-                    order: [[1, 'asc']],
+                    order: [[2, 'asc']],
                     ajax: {
                         url: '/getallpis',
                         type: 'GET',
                         dataSrc: ''
                     },
                     columns: [
+                        // Multi-select checkbox, only visible in multi-select mode.
+                        {data: null, orderable: false, searchable: false, visible: false, render: (data) =>
+                            "<input type='checkbox' class='form-check-input row-select' aria-label='Select " + escapeHtml(data.name || data.mac) + "'" +
+                            (selectedMacs.has(data.mac) ? " checked" : "") + ">"},
                         {data: null, render: (data) => "<a href='/pi?mac=" + escapeHtml(encodeURIComponent(data.mac)) + "'>" + escapeHtml(data.mac) + "</a>"},
                         {data: 'name', render: DataTable.render.text()},
                         {data: null, render: (data) => "<div style='text-align: center;'><a href='" + safeHref("http://" + data.last_seen_ip) + "'>" + escapeHtml(data.last_seen_ip) + "</a> " + formatLastSeen(data.last_seen_timestamp) + "</div>"},
@@ -60,6 +64,12 @@
                             "</div>"},
                     ],
                 });
+                // Drop selections for pis that have since been forgotten.
+                testtable.on('xhr', function(e, settings, json) {
+                    var macs = new Set((json || []).map((pi) => pi.mac));
+                    selectedMacs.forEach((mac) => { if (!macs.has(mac)) selectedMacs.delete(mac); });
+                    updateSelectedCount();
+                });
             });
 
         </script>
@@ -68,10 +78,50 @@
     <body>
         <h1>Pi Kiosk</h1>
         <button type="button" class="btn btn-success add">Add</button>
-        <button type="button" id="testcardAllOn" class="btn btn-dark">Test Card All On</button>
-        <button type="button" id="testcardAllOff" class="btn btn-outline-dark">Test Card All Off</button>
+        <button type="button" id="toggleMultiSelect" class="btn btn-outline-primary" aria-pressed="false">Multi-select</button>
         <button type="button" id="expandAllActions" class="btn btn-outline-secondary">Expand All</button>
         <button type="button" id="collapseAllActions" class="btn btn-outline-secondary">Collapse All</button>
+
+        <!-- Shown in multi-select mode: sends the same command to every ticked pi. -->
+        <div id="bulkToolbar" class="d-none mt-2 p-2 border rounded bg-light d-flex flex-wrap align-items-center gap-1">
+            <strong id="selectedCount" class="me-2">0 selected</strong>
+            <button type="button" id="selectAll" class="btn btn-outline-secondary btn-sm">Select all</button>
+            <button type="button" id="selectNone" class="btn btn-outline-secondary btn-sm me-3">Unselect all</button>
+            <button type="button" class="btn btn-primary btn-sm bulk-action" data-action="refresh">Refresh</button>
+            <button type="button" class="btn btn-warning btn-sm bulk-action" data-action="reload">Reload</button>
+            <button type="button" class="btn btn-danger btn-sm bulk-action" data-action="reboot">Reboot</button>
+            <button type="button" class="btn btn-info btn-sm bulk-action" data-action="gitpull">Update</button>
+            <button type="button" class="btn btn-secondary btn-sm bulk-action" data-action="configure">Configure</button>
+            <button type="button" class="btn btn-dark btn-sm bulk-action" data-action="shutdown">Shutdown</button>
+            <button type="button" id="bulkOverride" class="btn btn-outline-danger btn-sm">Override URL&hellip;</button>
+        </div>
+
+        <!-- One-time URL override modal, used for a single pi and for the multi-select toolbar -->
+        <div class="modal fade" id="overrideModal" tabindex="-1" aria-labelledby="overrideModalLabel" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="overrideModalLabel">One-time URL override</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="small mb-2">Sending to: <strong id="overrideTargets"></strong></p>
+                        <p class="small text-muted">The pi shows this until its next Reload or Reboot, then goes back to its configured URL. The configured URL is not changed.</p>
+                        <form id="overrideForm">
+                            <label for="overrideUrl" class="form-label">URL or local file on the pi</label>
+                            <div class="input-group">
+                                <input type="text" class="form-control" id="overrideUrl" placeholder="https://example.com or /opt/pikiosk/file.png" required>
+                                <button type="button" class="btn btn-outline-dark" id="overrideTestcard">Test card</button>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="button" class="btn btn-danger" id="sendOverride">Show once</button>
+                    </div>
+                </div>
+            </div>
+        </div>
 
         <!-- Add Modal -->
         <div class="modal fade" id="addModal" tabindex="-1" aria-labelledby="addModalLabel" aria-hidden="true">
@@ -237,6 +287,7 @@
         <table id="testtable" class="stripe hover">
             <thead>
                 <tr>
+                    <th></th>
                     <th>MAC</th>
                     <th>Name</th>
                     <th>Last Seen</th>

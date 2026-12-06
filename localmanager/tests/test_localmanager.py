@@ -72,25 +72,34 @@ class TestLocalManager(unittest.TestCase):
         self.assertEqual(self.client.get("/shutdown").status_code, 302)
         localmanager.subprocess.call.assert_called_once_with(["poweroff"])
 
-    def test_testcard_rejects_invalid_state(self):
-        self.assertEqual(self.client.get("/testcard/bogus").status_code, 400)
+    def test_override_rejects_missing_or_bad_url(self):
+        self.assertEqual(self.client.get("/override").status_code, 400)
+        self.assertEqual(self.client.get("/override?url=javascript:alert(1)").status_code, 400)
+        self.assertEqual(self.client.get("/override?url=relative/path").status_code, 400)
+        self.assertEqual(self.client.get("/override?url=http://x%0Ahttp://y").status_code, 400)
+        self.assertFalse(Path("override_url").exists())
+        localmanager.subprocess.call.assert_not_called()
 
-    def test_testcard_on_sets_flag_and_restarts_pikiosk(self):
-        response = self.client.get("/testcard/on")
+    def test_override_writes_url_and_restarts_pikiosk(self):
+        response = self.client.get("/override?url=https://example.com/page?a=1%26b=2")
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(Path("testcard_enabled").read_text(), "1")
+        self.assertEqual(Path("override_url").read_text(), "https://example.com/page?a=1&b=2")
         localmanager.subprocess.call.assert_called_once_with(
             ["systemctl", "restart", "--user", "pikiosk.service"])
 
-    def test_testcard_off_clears_flag(self):
-        self.client.get("/testcard/on")
-        self.client.get("/testcard/off")
-        self.assertEqual(Path("testcard_enabled").read_text(), "0")
+    def test_override_turns_absolute_path_into_file_url(self):
+        self.client.get("/override?url=/opt/pikiosk/testcard.png")
+        self.assertEqual(Path("override_url").read_text(), "file:///opt/pikiosk/testcard.png")
 
-    def test_home_shows_testcard_status(self):
-        self.assertIn("OFF", self.client.get("/").get_data(as_text=True))
-        self.client.get("/testcard/on")
-        self.assertIn("ON", self.client.get("/").get_data(as_text=True))
+    def test_home_shows_pending_and_active_override(self):
+        page = self.client.get("/").get_data(as_text=True)
+        self.assertNotIn("Currently showing", page)
+        self.client.get("/override?url=http://pending.example")
+        self.assertIn("http://pending.example", self.client.get("/").get_data(as_text=True))
+        Path("override_active").write_text("http://active.example")
+        page = self.client.get("/").get_data(as_text=True)
+        self.assertIn("Currently showing", page)
+        self.assertIn("http://active.example", page)
 
 
 if __name__ == "__main__":

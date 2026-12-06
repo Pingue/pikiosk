@@ -33,10 +33,10 @@ var ACTIONS_HELP_CONTENT = "<p>The action buttons require pikiosk to be on the s
     "<li><strong>Update</strong> - Pulls the latest version of pikiosk onto the pi from git.</li>" +
     "<li><strong>Configure</strong> - Runs the ansible setup on the pi to apply recent pikiosk changes. Takes several minutes.</li>" +
     "<li><strong>Shutdown</strong> - Powers off the pi. It will need to be power-cycled to come back.</li>" +
-    "<li><strong>Test Card On/Off</strong> - Switches the pi between its configured URL and a local test card image, without changing the configured URL.</li>" +
+    "<li><strong>Override URL</strong> - Shows a different URL or local file (e.g. the test card) until the pi's next Reload or Reboot, without changing the configured URL.</li>" +
     "</ul>";
 
-// Full-width child row content: versions, the help popover, the 8 action buttons and 3 admin buttons.
+// Full-width child row content: versions, the help popover, the 7 action buttons and 3 admin buttons.
 function buildActionsPanel(data) {
     var versionsHtml = "<div class='small'><strong>Versions</strong> &mdash; OS: " + escapeHtml(data.os) + " | Pikiosk: " + escapeHtml(data.version) + " | Hardware: " + escapeHtml(data.hardware) + "</div>";
     var helpButton = "<button type='button' class='btn btn-outline-info btn-sm rounded-circle help-popover' data-bs-toggle='popover' data-bs-trigger='hover focus' data-bs-html='true' data-bs-content='" + escapeHtml(ACTIONS_HELP_CONTENT) + "'>?</button>";
@@ -48,8 +48,7 @@ function buildActionsPanel(data) {
         "<button type='button' class='btn btn-info btn-sm gitpull'>Update</button>" +
         "<button type='button' class='btn btn-secondary btn-sm configure-pi'>Configure</button>" +
         "<button type='button' class='btn btn-dark btn-sm shutdown'>Shutdown</button>" +
-        "<button type='button' class='btn btn-dark btn-sm testcard-on'>Test Card On</button>" +
-        "<button type='button' class='btn btn-outline-dark btn-sm testcard-off'>Test Card Off</button>" +
+        "<button type='button' class='btn btn-outline-danger btn-sm override-pi'>Override URL&hellip;</button>" +
         "</div>";
     var adminButtons = "<div class='d-flex flex-wrap gap-1'>" +
         "<button type='button' class='btn btn-success btn-sm edit-entry'>Edit</button>" +
@@ -282,75 +281,154 @@ $(document).on('click', '.shutdown', function(){
     });
 });
 
-$(document).on('click', '.testcard-on', function(){
-    var table = $('#testtable').DataTable();
-    var data = table.row($(this).closest('tr')).data();
+var TESTCARD_URL = "file:///opt/pikiosk/testcard.png";
 
-    $.ajax({
-        url: "testcard",
-        type: "GET",
-        data: {
-            mac: data.mac,
-            state: "on",
-        },
-        success: function(result){
-            console.log("Test card on");
-        },
-        error: function(result){
-            alert("Error enabling test card: " + result.responseText);
+function piLabel(mac) {
+    var pi = $('#testtable').DataTable().rows().data().toArray().find((p) => p.mac === mac);
+    return (pi && pi.name) || mac;
+}
+
+function ajaxErrorMessage(xhr) {
+    try {
+        var response = JSON.parse(xhr.responseText);
+        if (response.error) {
+            return response.error;
         }
+    } catch(e) {}
+    return xhr.responseText || xhr.statusText || "no response";
+}
+
+// Sends one central action (e.g. "reload", "override") to each pi in parallel and
+// resolves with the list of {mac, error} for the ones that failed.
+function sendToPis(action, macs, extraData) {
+    var requests = macs.map(function(mac) {
+        return new Promise(function(resolve) {
+            $.ajax({
+                url: action,
+                type: "GET",
+                data: Object.assign({mac: mac}, extraData || {}),
+                success: () => resolve(null),
+                error: (xhr) => resolve({mac: mac, error: ajaxErrorMessage(xhr)}),
+            });
+        });
     });
+    return Promise.all(requests).then((results) => results.filter((r) => r !== null));
+}
+
+function reportBulkResult(label, total, failures) {
+    var message = label + ": sent to " + (total - failures.length) + " of " + total + " pi(s).";
+    if (failures.length) {
+        message += "\n\nFailed:\n" + failures.map((f) => " - " + piLabel(f.mac) + ": " + f.error).join("\n");
+    }
+    alert(message);
+}
+
+// ---- One-time URL override ----
+
+function openOverrideModal(macs) {
+    $('#overrideModal').data('macs', macs);
+    $('#overrideTargets').text(macs.map(piLabel).join(", "));
+    $('#overrideForm')[0].reset();
+    $('#overrideModal').modal('show');
+}
+
+$(document).on('click', '.override-pi', function(){
+    var data = $('#testtable').DataTable().row($(this).closest('tr')).data();
+    openOverrideModal([data.mac]);
 });
 
-$(document).on('click', '.testcard-off', function(){
-    var table = $('#testtable').DataTable();
-    var data = table.row($(this).closest('tr')).data();
-
-    $.ajax({
-        url: "testcard",
-        type: "GET",
-        data: {
-            mac: data.mac,
-            state: "off",
-        },
-        success: function(result){
-            console.log("Test card off");
-        },
-        error: function(result){
-            alert("Error disabling test card: " + result.responseText);
-        }
-    });
+$(document).on('click', '#overrideTestcard', function(){
+    $('#overrideUrl').val(TESTCARD_URL);
 });
 
-$(document).on('click', '#testcardAllOn', function(){
-    if (!confirm("Turn on the test card for ALL pis?")) {
+$(document).on('submit', '#overrideForm', function(e){
+    e.preventDefault();
+    $('#sendOverride').click();
+});
+
+$(document).on('click', '#sendOverride', function(){
+    var macs = $('#overrideModal').data('macs') || [];
+    var url = $('#overrideUrl').val().trim();
+    if (!url) {
+        alert("Please enter a URL or file path");
         return;
     }
-    $.ajax({
-        url: "testcardall",
-        type: "GET",
-        data: {
-            state: "on",
-        },
-        error: function(result){
-            alert("Error turning on test card for all pis: " + result.responseText);
+    var button = $(this).prop('disabled', true).text('Sending...');
+    sendToPis("override", macs, {url: url}).then(function(failures) {
+        button.prop('disabled', false).text('Show once');
+        $('#overrideModal').modal('hide');
+        if (macs.length > 1 || failures.length) {
+            reportBulkResult("Override", macs.length, failures);
         }
     });
 });
 
-$(document).on('click', '#testcardAllOff', function(){
-    if (!confirm("Turn off the test card for ALL pis?")) {
+// ---- Multi-select mode ----
+
+// MACs ticked in multi-select mode. Kept outside the table so it survives ajax reloads.
+var selectedMacs = new Set();
+
+function updateSelectedCount() {
+    $('#selectedCount').text(selectedMacs.size + " selected");
+    $('#bulkToolbar .bulk-action, #bulkOverride').prop('disabled', selectedMacs.size === 0);
+}
+
+function setRowsSelected(rows, selected) {
+    rows.every(function() {
+        var mac = this.data().mac;
+        selected ? selectedMacs.add(mac) : selectedMacs.delete(mac);
+        $(this.node()).find('.row-select').prop('checked', selected);
+    });
+    updateSelectedCount();
+}
+
+$(document).on('click', '#toggleMultiSelect', function(){
+    var table = $('#testtable').DataTable();
+    var enabling = !table.column(0).visible();
+    if (!enabling) {
+        setRowsSelected(table.rows(), false);
+        selectedMacs.clear();
+    }
+    table.column(0).visible(enabling);
+    $(this).toggleClass('btn-primary', enabling).toggleClass('btn-outline-primary', !enabling)
+        .attr('aria-pressed', String(enabling));
+    $('#bulkToolbar').toggleClass('d-none', !enabling);
+    updateSelectedCount();
+});
+
+$(document).on('change', '.row-select', function(){
+    var row = $('#testtable').DataTable().row($(this).closest('tr'));
+    setRowsSelected($('#testtable').DataTable().rows(row.index()), this.checked);
+});
+
+// "Select all" respects the current search filter.
+$(document).on('click', '#selectAll', function(){
+    setRowsSelected($('#testtable').DataTable().rows({search: 'applied'}), true);
+});
+
+$(document).on('click', '#selectNone', function(){
+    setRowsSelected($('#testtable').DataTable().rows(), false);
+    selectedMacs.clear();
+    updateSelectedCount();
+});
+
+$(document).on('click', '#bulkOverride', function(){
+    openOverrideModal(Array.from(selectedMacs));
+});
+
+$(document).on('click', '.bulk-action', function(){
+    var button = $(this);
+    var action = button.data('action');
+    var label = button.text();
+    var macs = Array.from(selectedMacs);
+    if (action !== "refresh" &&
+        !confirm(label + " " + macs.length + " pi(s)?\n\n" + macs.map(piLabel).join(", "))) {
         return;
     }
-    $.ajax({
-        url: "testcardall",
-        type: "GET",
-        data: {
-            state: "off",
-        },
-        error: function(result){
-            alert("Error turning off test card for all pis: " + result.responseText);
-        }
+    button.prop('disabled', true);
+    sendToPis(action, macs).then(function(failures) {
+        button.prop('disabled', false);
+        reportBulkResult(label, macs.length, failures);
     });
 });
 

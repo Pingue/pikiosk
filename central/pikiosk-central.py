@@ -245,12 +245,15 @@ def configure():
             return '{"error": "No Pi with that name"}', 404
     return performActionOnPi(mac, 'configure')
 
-@app.route('/testcard')
-def testcard():
+@app.route('/override')
+def override():
+    """One-time URL override: the pi shows `url` until it next reloads/reboots.
+
+    The configured URL is left untouched. The pi validates the URL itself."""
     mac = request.args.get('mac')
-    state = request.args.get('state')
-    if state not in ('on', 'off'):
-        return '{"error": "No state provided, must be on or off"}', 400
+    url = (request.args.get('url') or '').strip()
+    if not url:
+        return '{"error": "No URL provided"}', 400
     if not mac:
         name = request.args.get('name')
         con = get_db_connection()
@@ -260,21 +263,7 @@ def testcard():
             mac = pi['mac']
         else:
             return '{"error": "No Pi with that name"}', 404
-    return performActionOnPi(mac, f'testcard/{state}')
-
-@app.route('/testcardall')
-def testcardall():
-    state = request.args.get('state')
-    if state not in ('on', 'off'):
-        return '{"error": "No state provided, must be on or off"}', 400
-
-    con = get_db_connection()
-    cur = con.cursor()
-    cur.execute('SELECT mac FROM pis WHERE url IS NOT NULL')
-    data = cursortodict(cur)
-    for pi in data:
-        performActionOnPi(pi['mac'], f'testcard/{state}')
-    return {"success": f"Test card turned {state} on all pis"}
+    return performActionOnPi(mac, 'override', params={'url': url})
 
 @app.route('/getallpis')
 def getallpis():
@@ -284,7 +273,7 @@ def getallpis():
     data = cursortodict(cur)
     return data
 
-def performActionOnPi(mac, action):
+def performActionOnPi(mac, action, params=None):
     if not mac or not MAC_PATTERN.match(mac):
         return '{"error": "Invalid MAC address"}', 400
     con = get_db_connection()
@@ -298,14 +287,20 @@ def performActionOnPi(mac, action):
         return '{"error": "No IP address provided"}', 400
     
     url = 'http://' + ip + '/' + action
-    print(url)
+    print(url, params or '')
+    kwargs = {'params': params} if params else {}
     try:
-        requests.get(url, timeout=(5, 10))
+        response = requests.get(url, timeout=(5, 10), **kwargs)
     except requests.exceptions.ReadTimeout:
         # Long-running actions (configure) and power actions may never reply.
         return '{"success": "Action sent, no response from Pi yet"}', 202
     except requests.exceptions.RequestException:
         return '{"error": "Could not reach Pi"}', 502
+    if response.status_code == 404:
+        return '{"error": "Pi does not support this action, try Update then Configure"}', 502
+    if not response.ok:
+        # e.g. the pi rejected an override URL; pass its message on.
+        return response.text, response.status_code
     return '{"success": "Action performed"}'
 
 if __name__ == "__main__":
