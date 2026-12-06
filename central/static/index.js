@@ -14,6 +14,16 @@ function safeHref(url) {
     return /^https?:\/\//i.test(url || "") ? escapeHtml(url) : "#";
 }
 
+// e.g. 1718277963 -> "13/06/24 03:06p"
+function formatLastSeen(timestampSeconds) {
+    var d = new Date(timestampSeconds * 1000);
+    var pad = (n) => String(n).padStart(2, "0");
+    var hours12 = d.getHours() % 12 || 12;
+    var ampm = d.getHours() >= 12 ? "p" : "a";
+    return pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + "/" + pad(d.getFullYear() % 100) +
+        " " + pad(hours12) + ":" + pad(d.getMinutes()) + ampm;
+}
+
 // Shown in the per-row help popover. Static text, escaped once where it's embedded in the attribute.
 var ACTIONS_HELP_CONTENT = "<p>The action buttons require pikiosk to be on the same network as the pi.</p>" +
     "<ul class='mb-0 ps-3'>" +
@@ -26,9 +36,11 @@ var ACTIONS_HELP_CONTENT = "<p>The action buttons require pikiosk to be on the s
     "<li><strong>Test Card On/Off</strong> - Switches the pi between its configured URL and a local test card image, without changing the configured URL.</li>" +
     "</ul>";
 
-// Full-width child row content: versions plus the 8 action buttons and 3 admin buttons.
+// Full-width child row content: versions, the help popover, the 8 action buttons and 3 admin buttons.
 function buildActionsPanel(data) {
-    var versionsHtml = "<div class='mb-2 small'><strong>Versions</strong> &mdash; OS: " + escapeHtml(data.os) + " | Pikiosk: " + escapeHtml(data.version) + " | Hardware: " + escapeHtml(data.hardware) + "</div>";
+    var versionsHtml = "<div class='small'><strong>Versions</strong> &mdash; OS: " + escapeHtml(data.os) + " | Pikiosk: " + escapeHtml(data.version) + " | Hardware: " + escapeHtml(data.hardware) + "</div>";
+    var helpButton = "<button type='button' class='btn btn-outline-info btn-sm rounded-circle help-popover' data-bs-toggle='popover' data-bs-trigger='hover focus' data-bs-html='true' data-bs-content='" + escapeHtml(ACTIONS_HELP_CONTENT) + "'>?</button>";
+    var header = "<div class='d-flex justify-content-between align-items-center mb-2'>" + versionsHtml + helpButton + "</div>";
     var actionButtons = "<div class='mb-2 d-flex flex-wrap gap-1'>" +
         "<button type='button' class='btn btn-primary btn-sm refresh'>Refresh</button>" +
         "<button type='button' class='btn btn-warning btn-sm reload'>Reload</button>" +
@@ -44,7 +56,7 @@ function buildActionsPanel(data) {
         "<button type='button' class='btn btn-danger btn-sm delete-entry'>Delete</button>" +
         "<button type='button' class='btn btn-outline-danger btn-sm forget-entry'>Forget</button>" +
         "</div>";
-    return "<div class='card card-body'>" + versionsHtml + actionButtons + adminButtons + "</div>";
+    return "<div class='card card-body'>" + header + actionButtons + adminButtons + "</div>";
 }
 
 var FREQUENCIES = ["23.976", "24", "25", "29.97", "30", "50", "59.94", "60"];
@@ -455,6 +467,8 @@ $(document).on('click', '.row-toggle', function(){
         row.child(buildActionsPanel(row.data())).show();
         tr.addClass('shown');
         btn.attr('aria-expanded', 'true');
+        // Child rows aren't covered by drawCallback, so init their popover here.
+        $('[data-bs-toggle="popover"]', row.child()).popover();
     }
 });
 
@@ -464,6 +478,7 @@ $(document).on('click', '#expandAllActions', function(){
         if (!this.child.isShown()) {
             this.child(buildActionsPanel(this.data())).show();
             $(this.node()).addClass('shown').find('.row-toggle').attr('aria-expanded', 'true');
+            $('[data-bs-toggle="popover"]', this.child()).popover();
         }
     });
 });
