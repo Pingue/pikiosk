@@ -71,11 +71,14 @@ if ! awk -v f="$MYFREQUENCY" 'BEGIN { exit !(f ~ /^[0-9]*\.?[0-9]+$/ && f+0 >= 1
         MYFREQUENCY=59.940
 fi
 
-# Test card mode overrides whatever URL was configured/cached above, without
-# touching that configuration, so it can be switched off again afterwards.
-if [ -f /opt/pikiosk/testcard_enabled ] && [[ $(cat /opt/pikiosk/testcard_enabled) == "1" ]]; then
-        echo "Test card mode enabled, showing test card instead of configured URL"
-        MYURL="file:///opt/pikiosk/testcard.png"
+# One-time URL override (set via localmanager /override). It's consumed here, so
+# the next start of this script (reload, reboot, crash restart) goes back to the
+# configured URL. override_active records what's on screen for the localmanager UI.
+rm -f /opt/pikiosk/override_active /opt/pikiosk/testcard_enabled
+if [ -s /opt/pikiosk/override_url ]; then
+        MYURL=$(head -n1 /opt/pikiosk/override_url)
+        echo "One-time override, showing $MYURL instead of configured URL"
+        mv /opt/pikiosk/override_url /opt/pikiosk/override_active
 fi
 
 if [ -n "$MYNAME" ]; then

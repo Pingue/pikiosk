@@ -8,16 +8,32 @@ import subprocess
 app = Flask(__name__)
 app.secret_key = '2pn9hCRnCyrqKu9eNRqs'
 
-TESTCARD_FLAG_FILE = './testcard_enabled'
+# One-time URL override. kiosk.sh consumes OVERRIDE_FILE on its next start (moving
+# it to OVERRIDE_ACTIVE_FILE) and the run after that goes back to the configured URL.
+OVERRIDE_FILE = './override_url'
+OVERRIDE_ACTIVE_FILE = './override_active'
+TESTCARD_URL = 'file:///opt/pikiosk/testcard.png'
+OVERRIDE_SCHEMES = ('http://', 'https://', 'file://')
 
 def get_current_git_tag():
     return os.popen('git describe --tags').read().strip()
 
-def get_testcard_enabled():
+def read_file_or_empty(path):
     try:
-        return open(TESTCARD_FLAG_FILE, 'r').read().strip() == '1'
+        return open(path, 'r').read().strip()
     except FileNotFoundError:
-        return False
+        return ""
+
+def normalise_override_url(url):
+    """Returns a URL chromium can open, or None if it isn't one we allow.
+
+    Bare absolute paths are treated as local files."""
+    url = (url or "").strip()
+    if url.startswith('/'):
+        url = 'file://' + url
+    if not url.lower().startswith(OVERRIDE_SCHEMES) or any(c in url for c in '\r\n'):
+        return None
+    return url
 
 @app.route('/')
 def home():
@@ -44,7 +60,7 @@ def home():
         zoom = 0
         frequency = "59.94"
 
-    return render_template('index.html', manager=manager, mac=macaddr, name=name, url=url, rotation=rotation, zoom=zoom, frequency=frequency, tag=tag, testcard=get_testcard_enabled())
+    return render_template('index.html', manager=manager, mac=macaddr, name=name, url=url, rotation=rotation, zoom=zoom, frequency=frequency, tag=tag, override_active=read_file_or_empty(OVERRIDE_ACTIVE_FILE), override_pending=read_file_or_empty(OVERRIDE_FILE), testcard_url=TESTCARD_URL)
     
 
 @app.route('/save')
@@ -91,16 +107,17 @@ def refresh():
     flash('Page refreshed', 'info')
     return redirect("/")
 
-@app.route('/testcard/<state>')
-def testcard(state):
-    if state not in ('on', 'off'):
-        return '{"error": "Invalid state, must be on or off"}', 400
-    f = open(TESTCARD_FLAG_FILE, 'w')
-    f.write('1' if state == 'on' else '0')
+@app.route('/override')
+def override():
+    url = normalise_override_url(request.args.get('url'))
+    if url is None:
+        return '{"error": "url must be an http(s):// or file:// URL, or an absolute path"}', 400
+    f = open(OVERRIDE_FILE, 'w')
+    f.write(url)
     f.close()
     command = 'systemctl restart --user pikiosk.service'
     subprocess.call(command.split(" "))
-    flash(f'Test card turned {state}', 'info')
+    flash(f'Showing {url} until the next reload', 'info')
     return redirect("/")
 
 @app.route('/gitpull')
