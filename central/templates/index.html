@@ -48,22 +48,17 @@
                     columns: [
                         {data: null, render: (data) => "<a href='/pi?mac=" + escapeHtml(encodeURIComponent(data.mac)) + "'>" + escapeHtml(data.mac) + "</a>"},
                         {data: 'name', render: DataTable.render.text()},
-                        {data: null, render: (data) => "<div style='text-align: center;'><p><a href='" + safeHref("http://" + data.last_seen_ip) + "'>" + escapeHtml(data.last_seen_ip) + "</a></p>" + new Date(data.last_seen_timestamp * 1000).toLocaleString() + "</div>"},
+                        {data: null, render: (data) => "<div style='text-align: center;'><a href='" + safeHref("http://" + data.last_seen_ip) + "'>" + escapeHtml(data.last_seen_ip) + "</a> " + new Date(data.last_seen_timestamp * 1000).toLocaleString() + "</div>"},
                         {data: null, render: (data) => "<div style='text-align: center;'><a href='" + safeHref(data.url) + "'>" + escapeHtml(data.url) + "</a></div>"},
                         {data: 'rotation', render: DataTable.render.text()},
                         {data: 'zoom', render: DataTable.render.text()},
                         {data: 'frequency', defaultContent: '', render: DataTable.render.text()},
-                        // Toggles a full-width child row (below) holding versions, the 8 action buttons and the 3 admin buttons.
-                        // Popover content is parsed as HTML, so values are escaped once for the HTML and again for the attribute.
+                        // Toggles a full-width child row (below) holding versions, the help popover,
+                        // the 8 action buttons and the 3 admin buttons.
                         {data: null, orderable: false, render: (data) => "<div class='text-center'>" +
-                            "<button type='button' class='btn btn-outline-secondary btn-sm row-toggle' aria-expanded='false'>Actions &#9662;</button> " +
-                            "<button type='button' class='btn btn-outline-info btn-sm rounded-circle help-popover' data-bs-toggle='popover' data-bs-trigger='hover focus' data-bs-html='true' data-bs-content='" + escapeHtml(ACTIONS_HELP_CONTENT) + "'>?</button>" +
+                            "<button type='button' class='btn btn-outline-secondary btn-sm row-toggle' aria-expanded='false'>Actions &#9662;</button>" +
                             "</div>"},
                     ],
-                    drawCallback: function() {
-                        // Initialize popovers after each redraw
-                        $('[data-bs-toggle="popover"]').popover();
-                    }
                 });
             });
 
