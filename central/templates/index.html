@@ -48,7 +48,7 @@
                     columns: [
                         {data: null, render: (data) => "<a href='/pi?mac=" + escapeHtml(encodeURIComponent(data.mac)) + "'>" + escapeHtml(data.mac) + "</a>"},
                         {data: 'name', render: DataTable.render.text()},
-                        {data: null, render: (data) => "<div style='text-align: center;'><a href='" + safeHref("http://" + data.last_seen_ip) + "'>" + escapeHtml(data.last_seen_ip) + "</a> " + formatLastSeen(data.last_seen_timestamp) + "</div>"},
+                        {data: null, render: (data) => "<div style='text-align: center;'><p><a href='" + safeHref("http://" + data.last_seen_ip) + "'>" + escapeHtml(data.last_seen_ip) + "</a></p>" + formatLastSeen(data.last_seen_timestamp) + "</div>"},
                         {data: null, render: (data) => "<div style='text-align: center;'><a href='" + safeHref(data.url) + "'>" + escapeHtml(data.url) + "</a></div>"},
                         {data: 'rotation', render: DataTable.render.text()},
                         {data: 'zoom', render: DataTable.render.text()},

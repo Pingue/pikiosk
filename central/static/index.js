@@ -14,14 +14,12 @@ function safeHref(url) {
     return /^https?:\/\//i.test(url || "") ? escapeHtml(url) : "#";
 }
 
-// e.g. 1718277963 -> "13/06/24 03:06p"
+// e.g. 1718277963 -> "13/06/24 15:06"
 function formatLastSeen(timestampSeconds) {
     var d = new Date(timestampSeconds * 1000);
     var pad = (n) => String(n).padStart(2, "0");
-    var hours12 = d.getHours() % 12 || 12;
-    var ampm = d.getHours() >= 12 ? "p" : "a";
     return pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + "/" + pad(d.getFullYear() % 100) +
-        " " + pad(hours12) + ":" + pad(d.getMinutes()) + ampm;
+        " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
 }
 
 // Shown in the per-row help popover. Static text, escaped once where it's embedded in the attribute.
